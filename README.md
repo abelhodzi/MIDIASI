@@ -23,3 +23,7 @@ Default local admin email is `admin@midiasi.com`; set your own password in `.env
 This is a working starter, not yet a production-scale marketplace. It stores records in a local JSON file and uploaded images in `public/uploads`. For Vercel/serverless or multi-instance deployment, replace this with a persistent database (e.g. PostgreSQL/Supabase) and object storage (e.g. S3/Cloudinary). Configure HTTPS, email/phone verification, password reset, moderation policies, backups, rate limiting, audit logs and privacy/terms pages before public launch. Payments are intentionally not enabled; buyer and seller agree on payment/delivery directly until a Ghana-supported payment provider is configured.
 
 Demo product cards appear when there are no approved listings; demo cards are illustrative and are not saved to the database.
+
+
+## Vercel hotfix note
+This package includes a Vercel serverless entry point and avoids writing to the read-only deployment directory. It uses `/tmp` for JSON and uploads on Vercel only to prevent the function invocation crash. **Vercel `/tmp` is temporary and instance-local**: accounts, adverts and images are not durable and may disappear or be unavailable after a cold start/redeployment. Do not launch publicly with this temporary storage. Configure a persistent database and object storage (recommended: Supabase) before real use.

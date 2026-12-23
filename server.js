@@ -2,13 +2,14 @@ require('dotenv').config();
 const express=require('express'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const bcrypt=require('bcryptjs'),jwt=require('jsonwebtoken'),multer=require('multer'),helmet=require('helmet'),cors=require('cors');
 const app=express(),PORT=process.env.PORT||3000,SECRET=process.env.JWT_SECRET||'CHANGE_ME_BEFORE_DEPLOYMENT';
-const DATA=path.join(__dirname,'data.json'),UPLOAD=path.join(__dirname,'public','uploads');
+const DATA=process.env.VERCEL?'/tmp/midiasi-data.json':path.join(__dirname,'data.json'),UPLOAD=process.env.VERCEL?'/tmp/midiasi-uploads':path.join(__dirname,'public','uploads');
 if(!fs.existsSync(UPLOAD))fs.mkdirSync(UPLOAD,{recursive:true});
 const initial={users:[],ads:[],messages:[],reviews:[],reports:[],favorites:[]};
 function db(){if(!fs.existsSync(DATA))fs.writeFileSync(DATA,JSON.stringify(initial,null,2));return JSON.parse(fs.readFileSync(DATA,'utf8'))}
 function save(d){fs.writeFileSync(DATA,JSON.stringify(d,null,2))}
 function id(){return crypto.randomUUID()}
 app.use(helmet({crossOriginResourcePolicy:{policy:'cross-origin'}}));app.use(cors());app.use(express.json({limit:'2mb'}));app.use(express.static(path.join(__dirname,'public')));
+app.use('/uploads',express.static(UPLOAD));
 const storage=multer.diskStorage({destination:UPLOAD,filename:(req,file,cb)=>cb(null,Date.now()+'-'+crypto.randomBytes(4).toString('hex')+path.extname(file.originalname).toLowerCase())});
 const upload=multer({storage,limits:{fileSize:5*1024*1024},fileFilter:(req,file,cb)=>cb(null,/^image\/(jpeg|png|webp|gif)$/.test(file.mimetype))});
 function auth(req,res,next){const h=req.headers.authorization||'';try{req.user=jwt.verify(h.replace(/^Bearer /,''),SECRET);next()}catch(e){res.status(401).json({error:'Please sign in to continue.'})}}
@@ -39,4 +40,5 @@ app.patch('/api/admin/ads/:id',auth,admin,(req,res)=>{let d=db(),a=d.ads.find(x=
 app.get('/api/admin/users',auth,admin,(req,res)=>res.json(db().users.map(safe)));
 app.patch('/api/admin/users/:id',auth,admin,(req,res)=>{let d=db(),u=d.users.find(x=>x.id===req.params.id);if(!u)return res.sendStatus(404);if(u.role==='admin'&&req.body.role!=='admin')return res.status(400).json({error:'Cannot demote the primary administrator here.'});Object.assign(u,{role:req.body.role||u.role,verified:req.body.verified??u.verified});save(d);res.json(safe(u))});
 app.get('*',(req,res)=>res.sendFile(path.join(__dirname,'public','index.html')));
-app.listen(PORT,()=>console.log(`MIDIASI running at http://localhost:${PORT}`));
+if(!process.env.VERCEL){app.listen(PORT,()=>console.log(`MIDIASI running at http://localhost:${PORT}`));}
+module.exports=app;
